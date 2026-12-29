@@ -12,6 +12,38 @@ PROC-AI is a Flask and SQLite workspace for testing sealed procurement with fict
 | Verify changes and rebuild the packages | [Release checks](#release-checks-and-build) |
 | Host a private pilot | [Download BIAL-release.zip](https://github.com/RishitDas0407/PROC-AI/raw/refs/heads/main/BIAL-release.zip) and follow the [installation and rollback guide](#private-pilot-installation) |
 
+## Vercel setup
+
+Use the repository root on `main`. The Python Function in `api/index.py` runs Flask in production mode. PostgreSQL stores password hashes, tenders, receipts, audit events and private PDFs between invocations. The app never uses Vercel's temporary disk as the database. Use a separate database for each environment.
+
+1. Create an empty, dedicated managed PostgreSQL database, for example on Neon. Choose a region near your Vercel function. Keep the connection strings private. Use a standard TLS PostgreSQL URL with a publicly trusted certificate. The application verifies the host and certificate.
+2. Generate a unique signing secret in a private terminal with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Save it in a password manager. Use the same secret across redeployments.
+3. Clone this repo and initialize the database **once** from a trusted terminal. For Windows PowerShell with Python 3.12 installed, run
+
+```powershell
+git clone https://github.com/RishitDas0407/PROC-AI.git
+cd PROC-AI
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe setup_vercel.py
+```
+
+On Linux or macOS follow [local setup](#local-setup) through dependency installation, then run `python setup_vercel.py` instead of starting the local app. The command prompts privately for missing variables. Supply the direct database URL with permission to create tables and your signing secret. Existing environment variables take precedence. The command creates the fictional TEST tender and eight accounts in one transaction. Store the passwords shown once in a vault. Repeating setup fails safely. Never run this command during builds or in deployment logs.
+
+4. In [Vercel Import](https://vercel.com/new), select **RishitDas0407/PROC-AI**, root directory `./`, framework **Other**. Use the checked-in `vercel.json` and automatic Python dependency installation. Leave build and install command overrides empty. Do not run Waitress or the ZIP builder on Vercel.
+5. Add the two sensitive variables below in project settings for **Production**. Keep production credentials out of preview deployments. If you need previews, use a separate database, signing key and fictional seed.
+6. Restrict all pilot domains, including the production domain, to approved users with Vercel Deployment Protection or an approved private gateway. Confirm your plan supports protection of production URLs. Rate-limit POST /login at the edge. Keep the project inaccessible to the public during setup.
+7. Deploy and open the generated HTTPS address. Sign in as Owner, open **Terminal cleaning services** and follow [the walkthrough](#walk-through-t-demo-001). The in-app loader stays disabled. After changing environment variables, redeploy.
+
+| Vercel variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Pooled connection URL to the initialized database. Use a restricted runtime role with SELECT on pilot_accounts, SELECT/INSERT/UPDATE on tenders, and SELECT/INSERT on files. |
+| `BIAL_SECRET_KEY` | Random signing secret of at least 32 characters. |
+
+The hosted form allows **4 MiB per submission including multipart overhead** to stay below the Vercel Function payload limit. Use small text PDFs. A large upload can be rejected at the edge. Vercel sets the app mode through the entry point. No BIAL_DATA directory, local account files or custom port are needed.
+
+**Verification and rollback.** With the development dependencies installed, run `python verify_vercel.py` on Linux with PGHOST pointing to a local PostgreSQL Unix socket and a test role allowed to create databases. It tests the entry point in Chromium and drops only its randomly named test database. Before hosting changes, take a managed database snapshot. To roll back, restrict access, restore the last compatible Vercel deployment and verify sign-in and receipts. Vercel rollback does not revert PostgreSQL. If needed, restore a snapshot to a separate database, update DATABASE_URL and redeploy. For a first deployment, disable routing and revoke the runtime credentials.
+
 ## Windows quick start
 
 1. Install Python 3.12 and extract the entire Windows ZIP into a writable folder.
@@ -68,7 +100,7 @@ SQLite stores tenders, audit events, original file bytes and submission versions
 
 As Admin, select Create tender. Use one entry per line and short literal phrases for evidence checks. Price and performance weights plus the rated criteria must total 100. Choose at least one evaluator and mark TEST if early closing is needed. Review the draft before publishing. The rules then lock. Deadline extensions require a reason while bidding remains open.
 
-As Orchid, submit every required file and positive whole-INR line (24 MiB request limit including multipart overhead). A revision is another complete submission. Once closed, admins can verify or withdraw tender-specific performance records under Document review. Evaluators make a shared eligibility determination and supply individual ratings from 0 through 5. Prices are summed across reviewed lines. Equal displayed totals are flagged. All decisions are final once recorded.
+As Orchid, submit every required file and positive whole-INR line (24 MiB locally or 4 MiB on Vercel including multipart overhead). A revision is another complete submission. Once closed, admins can verify or withdraw tender-specific performance records under Document review. Evaluators make a shared eligibility determination and supply individual ratings from 0 through 5. Prices are summed across reviewed lines. Equal displayed totals are flagged. All decisions are final once recorded.
 
 ## Release checks and build
 

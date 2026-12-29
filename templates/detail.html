@@ -26,7 +26,7 @@
 </section>
 {% if vendor %}
 {% if t.bids.get(user) %}<section><h2>My receipts</h2>{% for b in t.bids[user] %}{{receipt(b,loop.index)}}{% endfor %}</section>{% endif %}
-{% if state(t)=='Open' %}<section><h2>{{'Revise' if user in t.bids else 'Submit'}} bid</h2><p>Include every file and line in each version. Maximum 24 MB combined. Use text PDFs for extraction.</p>
+{% if state(t)=='Open' %}<section><h2>{{'Revise' if user in t.bids else 'Submit'}} bid</h2><p>Include every file and line in each version. Maximum {{upload_limit}} MiB including form data. Use text PDFs for extraction.</p>
 <form method="post" enctype="multipart/form-data">{{action('submit')}}
 {% for x in t.docs %}<label>{{x}}<input type="file" data-slot="{{x}}" name="d{{loop.index0}}" required></label>{% endfor %}
 {% for x in t.prices %}<label>{{x}} · whole INR<input type="number" min="1" name="p{{loop.index0}}" required></label>{% endfor %}<button>Seal & submit</button></form></section>{% endif %}

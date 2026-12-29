@@ -70,7 +70,7 @@ def workflow(browser, base, m, width, pilot=False):
         expect(owner.get_by_text("Vendors submitted").locator("..")).to_contain_text(
             "3"
         )
-    else:
+    if not pilot or hasattr(m, "pdf"):
         admin.get_by_text("Create tender", exact=False).first.click()
         layout(admin)
         fill(
@@ -166,6 +166,9 @@ def workflow(browser, base, m, width, pilot=False):
         assert rival.request.get(base + href).status == 403
         assert ev.request.get(base + href).status == 200
 
+    if pilot:
+        owner.goto(base + "/t/T-DEMO-001")
+    else:
         owner.goto(base)
         owner.locator('form[action="/demo"] button').click()
     demo_url = owner.url

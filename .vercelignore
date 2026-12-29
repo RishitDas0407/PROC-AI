@@ -1,0 +1,16 @@
+*.zip
+*.cmd
+.venv/
+instance/
+.env*
+**/__pycache__/
+.ruff_cache/
+.mypy_cache/
+test_*.py
+browser_test.py
+verify_pilot.py
+build_release.py
+setup_*.py
+launch.py
+production.py
+verify_vercel.py

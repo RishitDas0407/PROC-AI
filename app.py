@@ -28,11 +28,18 @@ from werkzeug.utils import secure_filename
 from accounts import admins, panel, users, vendors
 
 app = Flask(__name__)
-production = os.getenv("BIAL_MODE") == "production"
+postgres = os.getenv("BIAL_STORAGE") == "postgres" or os.getenv("VERCEL") == "1"
+production = postgres or os.getenv("BIAL_MODE") == "production"
 root = Path(os.getenv("BIAL_DATA", app.instance_path))
 auth = root / "accounts.json"
 hashfile = root / "hashes.json"
-if production:
+if postgres:
+    key = os.environ["BIAL_SECRET_KEY"]
+    if len(key) < 32 or not os.getenv("DATABASE_URL"):
+        raise RuntimeError(
+            "Set DATABASE_URL and a dedicated BIAL_SECRET_KEY of 32+ characters"
+        )
+elif production:
     key = os.environ["BIAL_SECRET_KEY"]
     if (
         not os.getenv("BIAL_DATA")
@@ -67,21 +74,48 @@ app.config.update(
     SESSION_COOKIE_SECURE=production,
     SESSION_COOKIE_NAME="__Host-bial" if production else "session",
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
-    MAX_CONTENT_LENGTH=24 * 1024 * 1024,
+    MAX_CONTENT_LENGTH=(4 if postgres else 24) * 1024 * 1024,
     SESSION_COOKIE_SAMESITE="Strict",
 )
 ist = timezone(timedelta(hours=5, minutes=30))
 demo = "T-DEMO-001"
-with sqlite3.connect(root / "workspace.db") as db:
-    if db.execute("PRAGMA user_version").fetchone()[0] > 1:
-        raise RuntimeError("Unsupported database version")
-    db.executescript("""
-    BEGIN IMMEDIATE;
-    CREATE TABLE IF NOT EXISTS tenders(id TEXT PRIMARY KEY, data TEXT);
-    CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, tender TEXT, vendor TEXT, name TEXT, body BLOB);
-    PRAGMA user_version=1;
-    COMMIT;
-    """)
+if not postgres:
+    with sqlite3.connect(root / "workspace.db") as db:
+        if db.execute("PRAGMA user_version").fetchone()[0] > 1:
+            raise RuntimeError("Unsupported database version")
+        db.executescript("""
+        BEGIN IMMEDIATE;
+        CREATE TABLE IF NOT EXISTS tenders(id TEXT PRIMARY KEY, data TEXT);
+        CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, tender TEXT, vendor TEXT, name TEXT, body BLOB);
+        PRAGMA user_version=1;
+        COMMIT;
+        """)
+
+
+def connect_postgres():
+    import psycopg
+
+    return psycopg.connect(
+        os.environ["DATABASE_URL"],
+        connect_timeout=10,
+        sslmode="verify-full",
+        sslrootcert="system",
+        prepare_threshold=None,
+    )
+
+
+def query(statement, params=()):
+    # Statements are application constants. Both drivers bind values separately.
+    return g.db.execute(statement.replace("?", "%s") if postgres else statement, params)
+
+
+def matches_password(user, password):
+    if postgres:
+        row = query("SELECT hash FROM pilot_accounts WHERE name=?", (user,)).fetchone()
+        return bool(row and check_password_hash(row[0], password))
+    if production:
+        return check_password_hash(credentials[user], password)
+    return secrets.compare_digest(credentials[user].encode(), password.encode())
 
 
 def check(ok, message="Access denied", code=400):
@@ -92,14 +126,21 @@ def check(ok, message="Access denied", code=400):
 @app.before_request
 def setup():
     g.user = session.get("user")
-    g.db = sqlite3.connect(root / "workspace.db", timeout=15)
     if request.method == "POST":
         check(
             request.form.get("csrf")
             and request.form.get("csrf") == session.get("csrf"),
             code=403,
         )
-        g.db.execute("BEGIN IMMEDIATE")
+    if not postgres:
+        g.db = sqlite3.connect(root / "workspace.db", timeout=15)
+        if request.method == "POST":
+            g.db.execute("BEGIN IMMEDIATE")
+    elif (
+        request.endpoint not in ("static", "logout", "login")
+        or request.method == "POST"
+    ):
+        g.db = connect_postgres()
     session.setdefault("csrf", secrets.token_hex(16))
     if request.endpoint not in ("login", "static") and not g.user:
         return redirect("/login")
@@ -135,14 +176,7 @@ def login():
     if request.method == "POST":
         u = request.form["user"]
         check(
-            u in users
-            and (
-                check_password_hash(credentials[u], request.form["password"])
-                if production
-                else secrets.compare_digest(
-                    credentials[u].encode(), request.form["password"].encode()
-                )
-            ),
+            u in users and matches_password(u, request.form["password"]),
             "Invalid login",
             403,
         )
@@ -182,7 +216,8 @@ def visible(t):
 
 
 def get(tid):
-    row = g.db.execute("SELECT data FROM tenders WHERE id=?", (tid,)).fetchone()
+    lock = " FOR UPDATE" if postgres and request.method == "POST" else ""
+    row = query("SELECT data FROM tenders WHERE id=?" + lock, (tid,)).fetchone()
     check(row, code=403)
     t = json.loads(row[0])
     check(visible(t), code=403)
@@ -194,8 +229,11 @@ def log(t, event, actor=None):
 
 
 def save(t, tab="overview"):
-    g.db.execute(
-        "INSERT OR REPLACE INTO tenders VALUES (?,?)", (t["id"], json.dumps(t))
+    query(
+        "INSERT INTO tenders(id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data,updated=now()"
+        if postgres
+        else "INSERT OR REPLACE INTO tenders VALUES (?,?)",
+        (t["id"], json.dumps(t)),
     )
     g.db.commit()
     return redirect("/t/" + t["id"] + "?tab=" + tab)
@@ -294,9 +332,7 @@ def submit(t, v, prices, uploads):
     for slot, (name, body) in zip(t["docs"], uploads):
         check(body and name, "All mandatory files are required.")
         fid = secrets.token_hex(12)
-        g.db.execute(
-            "INSERT INTO files VALUES(?,?,?,?,?)", (fid, t["id"], v, name, body)
-        )
+        query("INSERT INTO files VALUES(?,?,?,?,?)", (fid, t["id"], v, name, body))
         files.append({"id": fid, "name": name, "slot": slot})
     now = time.time()
     check(now < t["end"], "Deadline passed.")
@@ -308,9 +344,7 @@ def submit(t, v, prices, uploads):
 
 @app.get("/file/<fid>")
 def download(fid):
-    row = g.db.execute(
-        "SELECT tender,vendor,name FROM files WHERE id=?", (fid,)
-    ).fetchone()
+    row = query("SELECT tender,vendor,name FROM files WHERE id=?", (fid,)).fetchone()
     check(row, code=403)
     tid, v, name = row
     t = get(tid)
@@ -328,7 +362,7 @@ def download(fid):
 
 
 def blob(fid):
-    return g.db.execute("SELECT body FROM files WHERE id=?", (fid,)).fetchone()[0]
+    return query("SELECT body FROM files WHERE id=?", (fid,)).fetchone()[0]
 
 
 def pdf(v, slot, line):
@@ -712,6 +746,7 @@ def context():
     u = g.user
     return {
         "production": production,
+        "upload_limit": 4 if postgres else 24,
         "user": u,
         "admin": u in admins,
         "vendor": u in vendors,
@@ -734,7 +769,11 @@ def context():
 def home():
     items = [
         json.loads(x[0])
-        for x in g.db.execute("SELECT data FROM tenders ORDER BY rowid DESC")
+        for x in g.db.execute(
+            "SELECT data FROM tenders ORDER BY updated DESC"
+            if postgres
+            else "SELECT data FROM tenders ORDER BY rowid DESC"
+        )
     ]
     items = [t for t in items if visible(t)]
     return render_template(
