@@ -1,0 +1,38 @@
+<div class="row">{% for v in t.bids %}<a href="#{{v}}">{{v}} · {{status(t,v)}}</a>{% else %}No bids received.{% endfor %}</div>
+{% for v,versions in t.bids.items() %}
+{% set b=versions[-1] %}{% set r=t.reviews.get(v,{}) %}{% set edit=evaluator and r.suggest and not t.decision %}
+<section id="{{v}}">
+<div class="row"><div class="grow"><strong>LATEST · V{{versions|length}}</strong><h2>{{v}}</h2></div><span class="pill">{{status(t,v)}}</span>
+{% if not r.suggest and not t.decision %}<form method="post">{{action('extract',v)}}<button>Extract PDFs</button></form>{% endif %}</div>
+<details><summary>Original submissions & receipts ({{versions|length}})</summary>{% for old in versions %}{{receipt(old,loop.index)}}{% endfor %}</details>
+{% if r.suggest %}
+{% if r.suggest.conflict %}<aside class="warn">Conflicting prices · Check each source and explain which total governs.</aside>{% endif %}
+{% if r.suggest.missing %}<aside class="warn">Missing evidence · {{r.suggest.missing|join(', ')}}</aside>{% endif %}
+<p>{{"Reviewed findings" if r.status and r.status!="Pending" else "Keyword suggestions only"}}. Use Manual or Correct for flagged files and resolve price conflicts before passing. Inspect originals for omissions, negations and conflicting amounts.</p>
+{% endif %}
+<form method="post">{{action('review',v)}}
+{% for f in b.files %}{% set i=loop.index0 %}
+<article><h3>{{f.slot}} &nbsp; <a href="/file/{{f.id}}">↓ {{f.name}}</a></h3>
+{% if r.suggest %}{% set finding=r.suggest.files[i] %}
+{% for warning in finding.warnings %}<aside class="warn">{{warning}}</aside>{% endfor %}
+{% for row in finding.rows %}<p>Page {{row.page}} &nbsp; {% for n in row.amounts %}<b>{{money(n)}}</b> {% endfor %} {{row.matches|join(', ')}}</p><small>{{row.text}}</small>{% endfor %}
+{% endif %}
+{% if r.evidence %}<p>{{r.evidence[i]|join(' · ')}}</p>{% endif %}
+{% if edit %}<div class="grid"><label>File decision<select name="doc{{i}}" required><option value="">Choose…</option>{% for x in ['Confirm','Correct','Reject','Manual'] %}<option {{'selected' if r.evidence and r.evidence[i][0]==x}}>{{x}}</option>{% endfor %}</select></label>
+<label>Page & finding / manual source<input required name="source{{i}}" value="{{r.evidence[i][1] if r.evidence}}"></label></div>{% endif %}</article>
+{% endfor %}
+<h3>Eligibility & reviewed prices</h3>
+{% for x in t.checks %}{% set i=loop.index0 %}<label>{{x}} · {{r.checks[i] if r.checks else 'Pending'}}
+{% if edit %}<select name="check{{i}}">{% for z in ['Pending','Pass','Fail'] %}<option {{'selected' if r.checks and r.checks[i]==z}}>{{z}}</option>{% endfor %}</select>{% endif %}</label>{% endfor %}
+{% for x in t.prices %}{% set i=loop.index0 %}<label>{{x}} · entered {{money(b.prices[i])}} · reviewed {{money(r.prices[i]) if r.prices and r.prices[i] else '—'}}
+{% if edit %}<input type="number" min="1" name="p{{i}}" placeholder="Reviewed amount · whole INR" value="{{r.prices[i] if r.prices and r.prices[i] else ''}}">{% endif %}</label>{% endfor %}
+{% if r.reason %}<p>{{r.by}} · {{r.reason}}</p>{% endif %}
+{% if edit %}<label>Review rationale · explain corrections and discrepancies<input required name="reason"></label>
+<p>Rejecting a file or failing a check excludes the bid. Saving resets this bid’s ratings and all sign-offs.</p><button>Save review</button>{% endif %}</form>
+<article><h3>Past performance</h3>{{t.history[v]|join(' · ') if v in t.history else 'No verified history · 60% baseline'}}
+{% if admin and not t.decision %}<details><summary>Verify or withdraw record</summary><form method="post">{{action('history',v)}}<label>Rating / 5<select name="score">{% for i in range(6) %}<option>{{i}}</option>{% endfor %}<option value="none">Withdraw</option></select></label><label>Contract, evidence and reason<input required name="source"></label><button>Save verification</button></form></details>{% endif %}</article>
+{% if edit and status(t,v)=='Eligible' %}
+<article><h3>My ratings · out of 5</h3><form method="post">{{action('rate',v)}}<div class="grid">
+{% for k in t.weights %}{% if k not in ['Price','Performance'] %}<label>{{k}}<input type="number" required min="0" max="5" name="r{{loop.index0}}" value="{{t.ratings.get(v,{}).get(user,{}).get('scores',{}).get(k,'')}}"></label>{% endif %}{% endfor %}</div>
+<label>Evidence · cite file, page and rationale<input name="source" required></label><button>Save ratings</button></form></article>{% endif %}
+</section>{% endfor %}

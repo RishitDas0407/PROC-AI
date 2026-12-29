@@ -1,0 +1,19 @@
+{% set rows,issues,ties=results %}
+<section><strong>EVALUATION · REVISION {{t.revision}}</strong>
+{% if t.decision %}<aside>Final decision · {{t.decision}}</aside>{% endif %}
+{% for issue in issues %}<aside class="warn">{{issue}}</aside>{% endfor %}
+{% if ties %}<aside class="warn">Tie · {{ties|join(', ')}}. Record the team’s resolution in sign-off and award reasons.</aside>{% endif %}
+{% if issues %}<h2>Provisional scores</h2>{% elif rows and not ties %}<h2>Recommended · {{rows[0][0]}}</h2>{% elif not rows %}<h2>No eligible bids</h2>{% endif %}
+{% for v in t.bids if status(t,v)!='Eligible' %}<p><a href="?tab=bids#{{v}}">{{v}}</a> · {{status(t,v)}} · excluded from benchmark</p>{% endfor %}
+{% for v,total,parts in rows %}<article><div class="row"><h2 class="grow">{{v}}</h2><h2>{{'%.2f'|format(total)}} / 100</h2></div>
+<div class="bar"><div style="width:{{total}}%"></div></div>
+{% for k,formula,pts in parts %}<div class="entry"><b>{{k}}</b><div class="grow">{{formula}}</div><b>{{'%.2f'|format(pts)}} / {{t.weights[k]}}</b></div>{% endfor %}
+<p><a href="?tab=bids#{{v}}">Reviewed evidence ↗</a> · {{t.reviews[v].reason}}</p>
+{% for u,r in t.ratings[v].items() %}<p>{{u}} · {% for k,n in r.scores.items() %}{{k}} {{n}}/5 · {% endfor %}{{r.source}}</p>{% endfor %}</article>{% endfor %}
+</section>
+<section><h2>Team decision</h2>
+{% for u in t.team %}<p>{{u}} · {{'Signed' if u in t.signed else 'Awaiting sign-off'}}</p>{% endfor %}
+{% if not issues and not t.decision %}
+{% if evaluator and user not in t.signed %}<form method="post">{{action('sign')}}<label>Team recommendation and reasoning<input required name="reason"></label><button>Sign off</button></form>{% endif %}
+{% if admin and t.signed|length==t.team|length %}<form method="post">{{action('award')}}<label>Record team decision<select name="vendor" required><option value="">Select…</option><option>No award</option>{% for v,_,_ in rows %}<option>{{v}}</option>{% endfor %}</select></label><label>Final rationale<input required name="reason"></label><button>Record final decision</button></form>{% endif %}
+{% endif %}</section>

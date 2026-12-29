@@ -1,0 +1,25 @@
+{% extends 'base.html' %}{% block body %}
+<div class="row"><div class="grow"><strong>WORKSPACE &nbsp; / &nbsp; OVERVIEW</strong><h1>{{'Tender opportunities' if vendor else 'Tenders'}}</h1></div>
+{% if admin %}{{demo()}}<a class="button" href="/?new=1">＋ &nbsp; Create tender</a>{% endif %}</div>
+{% if admin and request.args.new %}
+<section><h2>New tender</h2><form method="post" action="/new">{{token()}}
+<div class="grid"><label>Tender name<input name="title" required></label><label>Submission deadline · IST<input type="datetime-local" name="end" required></label></div>
+<label>Scope and evidence rules<textarea required name="scope"></textarea></label>
+<div class="grid">{% for key,name,value in [('docs','Mandatory documents','Bid form\nPricing schedule\nBid security'),('checks','Eligibility evidence keywords','Bank guarantee'),('prices','Pricing lines · INR','Contract total')] %}
+<label>{{name}} · one per line<textarea required name="{{key}}">{{value}}</textarea></label>{% endfor %}</div>
+<h3>Scoring · 100 points</h3><div class="grid">
+<label>Price<input type="number" name="price" value="40" required></label><label>Verified performance<input type="number" name="performance" value="25" required></label>
+<label>Rated criteria · name=weight<textarea required name="criteria">Technical=25
+Equipment=10</textarea></label></div>
+<p>Unverified history receives 60% of the performance weight.</p>
+<h3>Assign evaluators</h3><div class="row">{% for u in panel %}<label><input type="checkbox" name="team" value="{{u}}"> {{u}}</label>{% endfor %}
+<label><input type="checkbox" name="test"> TEST tender · owner can close early</label></div>
+<button>Save draft</button> &nbsp; <a href="/">Cancel</a></form></section>
+{% else %}
+<div class="stats">{% for label,count in [('All tenders',items|length),('Open',counts.Open),('Under review',counts.Review),('Decided',counts.Decided)] %}<div><small>{{label}}</small><b>{{count}}</b></div>{% endfor %}</div>
+{% if not items %}
+<section class="empty"><div><h2>{{'Start your first tender' if admin else 'No tenders available'}}</h2><p>{{'Create a tender or explore the fictional terminal cleaning case.' if user=='Owner' and not production else 'Tenders available to your account will appear here.'}}</p>{% if admin %}<a href="/?new=1">Create a tender →</a>{% endif %}</div><img src="/static/terminal.svg" alt=""></section>
+{% else %}
+<section><h2>Tender register</h2>
+{% for t in items %}<a class="entry" href="/t/{{t.id}}"><div class="grow"><small>{{t.id}} {{'· TEST' if t.test}}</small><h3>{{t.title}}</h3></div><div><small>Deadline</small>{{stamp(t.end)}}</div><div><small>{{'My versions' if vendor else 'Bids'}}</small>{{t.bids.get(user,[])|length if vendor else t.bids|length}}</div><span class="pill">{{state(t)}}</span> →</a>{% endfor %}</section>
+{% endif %}{% endif %}{% endblock %}

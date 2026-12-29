@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block body %}
+<div class="login"><div><strong>ACCESS PORTAL &nbsp; / &nbsp; BLR</strong><h1>Tender &amp; vendor<br>evaluation</h1><p>Manage tenders, submit sealed bids and review evidence.</p><img src="/static/terminal.svg" alt=""></div>
+<section><h2>Sign in</h2><p>Use a local workspace account.</p>
+<form method="post">{{token()}}<label>Account<select name="user">{% for u in users %}<option>{{u}}</option>{% endfor %}</select></label>
+<label>Password<input type="password" required name="password"></label><button>Open workspace &nbsp; →</button></form>
+{% if not production %}<p>Fictional demo logins appear in the startup terminal.</p>{% endif %}</section></div>
+{% endblock %}

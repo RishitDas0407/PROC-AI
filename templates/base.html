@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BIAL · Procurement</title><link rel="stylesheet" href="/static/style.css"><script src="/static/forms.js" defer></script></head>
+<body>
+{% macro token() %}<input type="hidden" name="csrf" value="{{session.csrf}}">{% endmacro %}
+{% macro demo() %}{% if user=='Owner' and not production %}<form action="/demo" method="post">{{token()}}<button class="light">↓ &nbsp; Load demo tender</button></form>{% endif %}{% endmacro %}
+<header><a class="brand" href="/"><svg viewBox="0 0 40 40" width="38" fill="#4de2c6"><path d="M1 28L36 3 21 36l-4-12z"/><path fill="#fff" d="M3 35l12-9 2 5z"/></svg>BIAL</a><span class="divider">Procurement workspace</span><div class="grow"></div>
+{% if user %}<b class="avatar">{{user[0]}}</b><div>{{user}}<small>{{role}}</small></div><form action="/logout" method="post">{{token()}}<button class="exit">Sign out</button></form>{% endif %}</header>
+<main>
+{% for msg in get_flashed_messages() %}<aside role="status">{{msg}}</aside>{% endfor %}
+{% if error %}<section><h2 role="alert">{{error}}</h2><a href="/">Back to workspace</a></section>{% endif %}
+{% block body %}{% endblock %}
+</main></body></html>

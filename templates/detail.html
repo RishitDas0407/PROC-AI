@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% macro action(a,v='') %}{{token()}}<input type="hidden" name="action" value="{{a}}"><input type="hidden" name="revision" value="{{t.revision}}">{% if v %}<input type="hidden" name="vendor" value="{{v}}">{% endif %}{% endmacro %}
+{% macro receipt(b,n) %}
+<details><summary>v{{n}} · {{stamp(b.at)}} · Receipt {{b.receipt}}</summary>
+{% for price in b.prices %}<p>{{t.prices[loop.index0]}} · {{money(price)}}</p>{% endfor %}
+{% for f in b.files %}<p>{{f.slot}} · <a href="/file/{{f.id}}">↓ {{f.name}}</a></p>{% endfor %}</details>
+{% endmacro %}
+{% block body %}
+<a href="/">← Tenders</a>
+{% if t.test %}<aside class="warn">TEST &nbsp; / &nbsp; Fictional tender · Early closing enabled for owner</aside>{% endif %}
+<div class="row"><div class="grow"><strong>{{t.id}}</strong><h1>{{t.title}}</h1></div><span class="pill">{{state(t)}}</span></div>
+<nav>{% for k,l in [('overview','Overview'),('bids','Document review'),('scores','Scorecard'),('audit','Audit trail')] if opened or k=='overview' %}<a class="{{'active' if tab==k}}" href="?tab={{k}}">{{l}}</a>{% endfor %}</nav>
+{% if tab=='overview' %}
+<section><div class="grid"><div><small>Submission deadline</small><h3>{{stamp(t.end)}}</h3></div>
+{% if not vendor %}<div><small>Vendors submitted</small><h3>{{t.bids|length}}</h3></div><div><small>Evaluation team</small><h3>{{t.team|join(', ')}}</h3></div>{% endif %}</div>
+{% if state(t)=='Open' %}<aside>Sealed bidding · Only the submitting vendor can open its documents before closing.</aside>{% endif %}
+{% if t.decision %}<aside>Final decision · {{t.decision}}</aside>{% endif %}
+<h3>Scope</h3><p>{{t.scope}}</p><div class="grid">{% for label,items in [('Mandatory files',t.docs),('Eligibility checklist',t.checks),('Price lines',t.prices)] %}<div><small>{{label}}</small>{% for x in items %}<p>{{x}}</p>{% endfor %}</div>{% endfor %}</div>
+<h3>{{'Locked rubric' if t.published else 'Proposed rubric'}}</h3>
+<div class="row">{% for name,w in t.weights.items() %}<span class="pill">{{name}} · {{w}}</span>{% endfor %}</div>
+<p>Lowest eligible reviewed total ÷ bid total × price weight. Mean ratings ÷ 5 × weight. Verified performance ÷ 5 × weight, or a 60% baseline without verified history.</p>
+{% if admin and not t.published %}<form method="post">{{action('publish')}}<button>Publish & lock rules</button></form>{% endif %}
+{% if admin and state(t)=='Open' %}
+<details><summary>Extend deadline</summary><form method="post">{{action('extend')}}<label>New deadline · IST<input type="datetime-local" name="end" required></label><label>Reason<input name="reason" required></label><button>Extend</button></form></details>
+{% if user=='Owner' and t.test %}<form method="post">{{action('close')}}<input name="reason" type="hidden" value="Owner ended TEST bidding"><button>Close early · TEST</button></form>{% endif %}{% endif %}
+</section>
+{% if vendor %}
+{% if t.bids.get(user) %}<section><h2>My receipts</h2>{% for b in t.bids[user] %}{{receipt(b,loop.index)}}{% endfor %}</section>{% endif %}
+{% if state(t)=='Open' %}<section><h2>{{'Revise' if user in t.bids else 'Submit'}} bid</h2><p>Include every file and line in each version. Maximum 24 MB combined. Use text PDFs for extraction.</p>
+<form method="post" enctype="multipart/form-data">{{action('submit')}}
+{% for x in t.docs %}<label>{{x}}<input type="file" data-slot="{{x}}" name="d{{loop.index0}}" required></label>{% endfor %}
+{% for x in t.prices %}<label>{{x}} · whole INR<input type="number" min="1" name="p{{loop.index0}}" required></label>{% endfor %}<button>Seal & submit</button></form></section>{% endif %}
+{% endif %}
+{% elif tab=='bids' %}{% include 'review.html' %}
+{% elif tab=='scores' %}{% include 'scores.html' %}
+{% else %}<section><h2>Audit trail</h2>{% for at,u,event in t.audit|reverse %}<article><small>{{at}} · {{u}}</small>{{event}}</article>{% endfor %}</section>{% endif %}
+{% endblock %}

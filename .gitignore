@@ -1,0 +1,13 @@
+.venv/
+instance/
+__pycache__/
+
+.mypy_cache/
+.ruff_cache/
+.env
+.env.*
+*.db
+*.db-*
+accounts.json
+hashes.json
+session-key
