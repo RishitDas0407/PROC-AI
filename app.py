@@ -93,13 +93,14 @@ if not postgres:
 
 
 def connect_postgres():
+    import certifi
     import psycopg
 
     return psycopg.connect(
         os.environ["DATABASE_URL"],
         connect_timeout=10,
         sslmode="verify-full",
-        sslrootcert="system",
+        sslrootcert=os.getenv("PGSSLROOTCERT") or certifi.where(),
         prepare_threshold=None,
     )
 

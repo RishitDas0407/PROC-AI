@@ -4,3 +4,4 @@ mypy==2.5.0
 playwright==1.66.1
 pip-audit==2.10.1
 psycopg[binary]==3.3.11
+certifi>=2025.1.31

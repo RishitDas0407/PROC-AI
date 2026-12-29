@@ -268,3 +268,32 @@ class Workflow(unittest.TestCase):
             r2=4,
             source="stale",
         )
+
+
+class PostgresTrust(unittest.TestCase):
+    def test_root_bundle(self):
+        import ssl
+        from unittest.mock import patch
+
+        import certifi
+
+        self.assertGreater(
+            ssl.create_default_context(cafile=certifi.where()).cert_store_stats()[
+                "x509_ca"
+            ],
+            0,
+        )
+        for override in ("", "C:/pilot roots/trusted.pem"):
+            with (
+                patch.dict(
+                    os.environ,
+                    DATABASE_URL="postgresql://localhost/test?sslmode=require",
+                    PGSSLROOTCERT=override,
+                ),
+                patch("psycopg.connect") as connect,
+            ):
+                m.connect_postgres()
+                self.assertEqual(connect.call_args.kwargs["sslmode"], "verify-full")
+                self.assertEqual(
+                    connect.call_args.kwargs["sslrootcert"], override or certifi.where()
+                )
