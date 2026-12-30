@@ -1,6 +1,8 @@
 # PROC-AI setup and pilot guide
 
-PROC-AI is a Flask and SQLite workspace for testing sealed procurement with fictional vendors. Procurement staff publish a locked rubric, vendors submit versioned bids, and assigned evaluators review PDF evidence after closing. The scorecard explains each calculation. The team signs off before an admin records the award or no-award decision.
+[Back to the project overview](../README.md) · [Open the live workspace](https://proc-ai-cyan.vercel.app/login)
+
+PROC-AI uses Flask with PostgreSQL on Vercel and SQLite for local demos. Procurement staff publish a locked rubric, vendors submit versioned bids, and assigned evaluators review PDF evidence after closing. The scorecard explains each calculation. The team signs off before an admin records the award or no-award decision.
 
 **Use fictional data only.** The included terminal cleaning case demonstrates how an invalid security document and a conflicting price affect the ranking.
 

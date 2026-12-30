@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="280" viewBox="0 0 1200 280" role="img" aria-labelledby="title">
+<title id="title">PROC-AI — Tender and vendor evaluation</title>
+<defs>
+  <linearGradient id="sky"><stop stop-color="#f1f8fb"/><stop offset="1" stop-color="#d0f2ed"/></linearGradient>
+  <clipPath id="panel"><rect width="1200" height="280" rx="22"/></clipPath>
+</defs>
+<g clip-path="url(#panel)">
+  <rect width="1200" height="280" fill="url(#sky)"/>
+  <path d="M518 248 Q557 138 761 136" stroke="#69afa9" stroke-width="2" stroke-dasharray="7 9" fill="none"/>
+  <g font-family="Arial, sans-serif" fill="#102c47">
+    <text x="58" y="67" font-size="18" font-weight="bold" letter-spacing="4" fill="#00776d">BIAL  /  PROCUREMENT PILOT</text>
+    <text x="53" y="163" font-size="94" font-weight="bold" letter-spacing="-3">PROC-AI</text>
+    <text x="58" y="217" font-size="33">Tender and vendor evaluation</text>
+  </g>
+  <g transform="translate(681 39)">
+<circle cx="385" cy="112" r="98" fill="#ffda95"/>
+<path fill="#078779" d="M18 90l42 6 64-27-7-29 9-2 17 23 44-16q31-7 14 6L80 104l-54-3zm96-3-18 36 11-4 32-43"/>
+<path fill="#b8dedc" d="M0 188l128-61 97 40 99-54 200 67v35H0"/>
+<path fill="#183856" d="M398 203l9-121-21-17-5-26h73l-6 26-20 17 9 121M377 35l13-10h53l13 10z"/>
+<path stroke="#183856" stroke-width="3" d="M418 27V1"/>
+<path fill="#5ad4c6" d="M388 44h59l-4 16h-51zM413 85h6v99h-11"/>
+<path fill="#236580" d="M46 211v-53q83 22 154-13 90 47 162-1v67z"/>
+<path fill="none" stroke="#a2e5de" stroke-width="6" d="M57 188h297M72 165v46m25-46v46m25-46v46m25-46v46m25-52v52m25-61v61m25-52v52m25-46v46m25-46v46m25-46v46m25-51v51m25-55v55"/>
+<path fill="none" stroke="#183856" stroke-width="8" d="M21 145q91 44 179-6 96 55 183-8M0 215h530"/>
+  </g>
+  <path d="M0 254H1200" stroke="#183856" stroke-width="8"/>
+  <path d="M0 269H1200" stroke="#102c47" stroke-width="22"/>
+  <path d="M0 268H1200" stroke="#76d8cc" stroke-width="2" stroke-dasharray="30 24"/>
+</g>
+</svg>
